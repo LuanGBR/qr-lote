@@ -56,6 +56,12 @@ li button{min-height:44px;min-width:44px;padding:0;justify-content:center;border
 .help summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:600}
 .help ol{list-style:decimal;padding-left:20px;display:block}.help li{display:list-item;background:none;border:0;padding:2px 0}
 pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font-size:13px;white-space:pre-wrap}
+[hidden]{display:none!important}
+.opts{display:grid}
+.cfg{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0}
+.cfg label{display:grid;gap:4px;font-size:14px;color:var(--mute);flex:1 1 110px}
+.cfg input{font:16px Inter,system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0;overflow-wrap:anywhere}
 </style>
 <script src="jsQR.js"></script>
 </head>
@@ -81,12 +87,24 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 <h2>Leituras <small id="count">0</small></h2>
 <ol id="list"></ol>
 
+<details class="help" id="envio" open>
+<summary>Como enviar</summary>
+<div class="opts" role="radiogroup" aria-label="Modo de envio">
+  <label class="chk"><input type="radio" name="modo" value="share"> Menu Compartilhar</label>
+  <label class="chk"><input type="radio" name="modo" value="intent"> Abrir o MacroDroid direto (intent)</label>
+  <label class="chk"><input type="radio" name="modo" value="local"> Servidor local do MacroDroid</label>
+</div>
+<div class="cfg" id="cfgLocal">
+  <label>Porta <input id="porta" inputmode="numeric" value="8080"></label>
+  <label>Identificador <input id="ident" value="qr" autocomplete="off"></label>
+  <button type="button" id="testar">Testar</button>
+</div>
+<p class="note" id="urlLocal"></p>
+</details>
 <details class="help">
 <summary>Como chega no MacroDroid</summary>
 <ol>
-<li><b>Enviar</b> abre o menu de compartilhar; escolha o MacroDroid.</li>
-<li>Se o menu não abrir, o texto é copiado: toque em <b>Compartilhar</b> na caixinha que o Android mostra ao copiar, ou cole em qualquer app e compartilhe de lá.</li>
-<li>A macro "QR para arquivo" grava o lote inteiro numa entrada só:</li>
+<li>O lote vai como um texto só, neste formato:</li>
 </ol>
 <pre id="preview"></pre>
 </details>
@@ -209,16 +227,48 @@ async function copy(text){
   try{await navigator.clipboard.writeText(text);return true}catch(e){}
   try{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
 }
-$('send').addEventListener('click',async()=>{
-  if(!items.length)return;
-  const text=exportText();
+const PKG='com.arlosoft.macrodroid';
+const cfg=(()=>{try{return JSON.parse(localStorage.getItem('qr-lote-envio')||'{}')}catch(e){return{}}})();
+const getModo=()=>(document.querySelector('input[name=modo]:checked')||{}).value||'share';
+const localURL=()=>'http://localhost:'+(($('porta').value||'8080').replace(/\D/g,'')||'8080')+'/'+encodeURIComponent(($('ident').value||'qr').trim());
+function syncEnvio(){
+  const m=getModo();
+  $('cfgLocal').hidden=m!=='local';
+  $('urlLocal').textContent=m==='local'?'Envia por POST para '+localURL():m==='intent'?'Abre a tela de compartilhar do MacroDroid sem passar pelo menu. Experimental.':'Abre o menu do Android; escolha o MacroDroid.';
+  $('send').textContent=m==='local'?'Enviar (servidor local)':m==='intent'?'Enviar (direto)':'Enviar pro MacroDroid';
+  try{localStorage.setItem('qr-lote-envio',JSON.stringify({modo:m,porta:$('porta').value,ident:$('ident').value}))}catch(e){}
+}
+(document.querySelector('input[name=modo][value="'+(cfg.modo||'share')+'"]')||document.querySelector('input[name=modo]')).checked=true;
+if(cfg.porta)$('porta').value=cfg.porta;if(cfg.ident)$('ident').value=cfg.ident;
+$('envio').addEventListener('input',syncEnvio);$('envio').addEventListener('change',syncEnvio);
+async function viaLocal(text){
+  try{
+    await fetch(localURL(),{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:text});
+    return true;
+  }catch(e){return false}
+}
+function viaIntent(text){
+  location.href='intent:#Intent;action=android.intent.action.SEND;type=text/plain;package='+PKG+';S.android.intent.extra.TEXT='+encodeURIComponent(text)+';end';
+}
+async function viaShare(text){
   if(navigator.share){
     try{await navigator.share({text});toast('Enviado. Toque em Limpar para começar outro lote');return}
     catch(e){if(e&&e.name==='AbortError')return}
   }
   if(await copy(text))toast('Copiado. Toque em Compartilhar na caixinha do Android e escolha o MacroDroid');
   else{$('preview').closest('details').open=true;toast('Selecione o texto abaixo e compartilhe')}
+}
+$('testar').addEventListener('click',async()=>{
+  toast(await viaLocal('teste do QR em lote '+hhmmss(new Date()))?'Pedido enviado. Veja se a macro rodou':'Não conectou. O servidor do MacroDroid está ligado?');
 });
+$('send').addEventListener('click',async()=>{
+  if(!items.length)return;
+  const text=exportText(),m=getModo();
+  if(m==='intent'){viaIntent(text);return}
+  if(m==='local'){toast(await viaLocal(text)?'Enviado ao MacroDroid. Toque em Limpar para começar outro lote':'Não conectou. O servidor do MacroDroid está ligado?');return}
+  return viaShare(text);
+});
+syncEnvio();
 let armed=0;
 $('clear').addEventListener('click',()=>{
   if(!items.length)return;
