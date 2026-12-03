@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir offline.
 // Ao publicar uma versão nova, troque o número abaixo.
-const CACHE = 'qr-lote-v1';
+const CACHE = 'qr-lote-v2';
 const SHELL = ['./', 'index.html', 'jsQR.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
