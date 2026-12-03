@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR em lote</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141614">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de bolso, direta, sem enfeite
+   IDEA: um bloco de etiquetas de inventário — cada leitura vira uma tira numerada
+   PICTURE: a própria lista de leituras + o visor da câmera/foto no topo
+   COLOUR and TYPE: tinta quase preta, papel branco, verde-limão de scanner como único acento; Archivo + Inter
+   LAYOUT: coluna única de celular, ação principal fixa no rodapé */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f4,#111312);--card:light-dark(#fff,#1b1e1c);--ink:light-dark(#141614,#eef0ec);--mute:light-dark(#5c625d,#9aa29c);--line:light-dark(#e2e4df,#2a2e2b);--acc:#c6f432;--accInk:#141614;--warn:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:18px 16px 150px}
+h1{font:800 32px/1.05 Archivo,system-ui,sans-serif;margin:4px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+.viewer{position:relative;border-radius:18px;overflow:hidden;background:#0c0d0c;aspect-ratio:4/3;display:grid;place-items:center;color:#cfd4cf;text-align:center}
+.viewer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.viewer .aim{position:absolute;inset:18% 22%;border:3px solid var(--acc);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.28)}
+.viewer .msg{position:relative;padding:20px;max-width:30ch;font-size:15px}
+.flash{animation:fl .35s ease-out}
+@keyframes fl{from{box-shadow:inset 0 0 0 999px rgba(198,244,50,.45)}to{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button,.btn{font:600 16px/1 Inter,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:var(--acc);color:var(--accInk);border-color:transparent}
+.grow{flex:1 1 160px;justify-content:center}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+label.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:#7fa11a}
+.add{display:flex;gap:8px}.add input{flex:1;font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+h2{font:700 20px/1.2 Archivo,system-ui,sans-serif;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font:500 14px Inter,system-ui,sans-serif;color:var(--mute)}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px 12px}
+li .n{font:800 15px Archivo,system-ui,sans-serif;color:var(--mute);min-width:2ch;text-align:right}
+li .t{overflow-wrap:anywhere;font-size:15px}
+li .h{display:block;color:var(--mute);font-size:13px}
+li button{min-height:44px;min-width:44px;padding:0;justify-content:center;border:0;background:none;color:var(--mute);font-size:22px}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,calc(50vw - 304px)) calc(12px + env(safe-area-inset-bottom))}
+.bar .row{margin:0}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.help{margin-top:22px;color:var(--mute);font-size:14px}
+.help summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink);font-weight:600}
+.help ol{list-style:decimal;padding-left:20px;display:block}.help li{display:list-item;background:none;border:0;padding:2px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font-size:13px;white-space:pre-wrap}
+</style>
+<script src="jsQR.js"></script>
+</head>
+<body>
+<main>
+<h1>QR em lote</h1>
+<p class="sub">Leia vários códigos e mande tudo pro MacroDroid de uma vez.</p>
+
+<div class="viewer" id="viewer">
+  <video id="video" playsinline muted hidden></video>
+  <div class="aim" id="aim" hidden></div>
+  <div class="msg" id="msg">Toque em <b>Fotografar QR</b>. Uma foto pode ter vários códigos.</div>
+</div>
+
+<div class="row">
+  <button class="primary grow" id="live" hidden>Câmera contínua</button>
+  <label class="btn primary grow" id="shotBtn">Fotografar QR<input id="shot" type="file" accept="image/*" capture="environment"></label>
+  <label class="btn grow">Da galeria<input id="pick" type="file" accept="image/*" multiple></label>
+</div>
+<label class="chk"><input type="checkbox" id="dedup" checked> Ignorar códigos repetidos</label>
+<form class="add" id="addForm"><input id="manual" placeholder="Ou digite um código" autocomplete="off" aria-label="Código manual"><button type="submit">Adicionar</button></form>
+
+<h2>Leituras <small id="count">0</small></h2>
+<ol id="list"></ol>
+
+<details class="help">
+<summary>Como chega no MacroDroid</summary>
+<ol>
+<li><b>Enviar</b> abre o menu de compartilhar; escolha o MacroDroid.</li>
+<li>Se o menu não abrir, o texto é copiado: toque em <b>Compartilhar</b> na caixinha que o Android mostra ao copiar, ou cole em qualquer app e compartilhe de lá.</li>
+<li>A macro "QR para arquivo" grava o lote inteiro numa entrada só:</li>
+</ol>
+<pre id="preview"></pre>
+</details>
+</main>
+
+<div class="bar"><div class="row">
+  <button class="primary grow" id="send">Enviar pro MacroDroid</button>
+  <button id="clear">Limpar</button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='qr-lote-v1';
+let items=[];
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hhmmss=d=>pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+let tt;
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)};
+
+function exportText(){
+  const head='lote de '+items.length+(items.length===1?' leitura':' leituras');
+  return [head,...items.map(i=>hhmmss(new Date(i.t))+' ; '+i.v.replace(/\r?\n/g,' '))].join('\n');
+}
+function render(){
+  $('count').textContent=items.length;
+  $('list').innerHTML=items.length?items.map((i,k)=>'<li><span class="n">'+(k+1)+'</span><span class="t">'+esc(i.v)+'<span class="h">'+hhmmss(new Date(i.t))+'</span></span><button data-k="'+k+'" aria-label="Remover">×</button></li>').join(''):'<li class="empty" style="display:block">Nenhuma leitura ainda.</li>';
+  $('preview').textContent=items.length?'<data e hora> ; '+exportText():'(vazio)';
+  $('send').disabled=!items.length;
+}
+function add(v,silent){
+  v=String(v||'').trim();if(!v)return false;
+  if($('dedup').checked&&items.some(i=>i.v===v)){if(!silent)toast('Já estava na lista');return false}
+  items.push({v,t:Date.now()});save();render();
+  $('viewer').classList.remove('flash');void $('viewer').offsetWidth;$('viewer').classList.add('flash');
+  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  return true;
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;items.splice(+b.dataset.k,1);save();render()});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();if(add($('manual').value))$('manual').value=''});
+
+// ---- decodificação
+const hasBD='BarcodeDetector' in window;
+let bd=null;
+if(hasBD){try{bd=new BarcodeDetector({formats:['qr_code']})}catch(e){bd=null}}
+const cv=document.createElement('canvas');const cx=cv.getContext('2d',{willReadFrequently:true});
+function drawTo(src,w,h,max){const s=Math.min(1,max/Math.max(w,h));cv.width=Math.round(w*s);cv.height=Math.round(h*s);cx.drawImage(src,0,0,cv.width,cv.height)}
+async function decode(){
+  if(bd){try{const r=await bd.detect(cv);if(r.length)return r.map(x=>x.rawValue)}catch(e){}}
+  if(window.jsQR){const d=cx.getImageData(0,0,cv.width,cv.height);const r=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(r&&r.data)return[r.data]}
+  return[];
+}
+async function fromFiles(files){
+  let found=0,added=0;
+  for(const f of files){
+    try{
+      const bmp=await createImageBitmap(f);
+      drawTo(bmp,bmp.width,bmp.height,1600);
+      let vals=await decode();
+      if(!vals.length){drawTo(bmp,bmp.width,bmp.height,800);vals=await decode()}
+      found+=vals.length;for(const v of vals)if(add(v,true))added++;
+    }catch(e){}
+  }
+  if(!found)toast('Nenhum QR encontrado na foto');
+  else toast(added+' novo'+(added===1?'':'s')+(found>added?' · '+(found-added)+' repetido'+(found-added===1?'':'s'):''));
+}
+$('shot').addEventListener('change',e=>{fromFiles([...e.target.files]);e.target.value=''});
+$('pick').addEventListener('change',e=>{fromFiles([...e.target.files]);e.target.value=''});
+
+// ---- câmera contínua (só funciona fora do visualizador do Claude)
+let stream=null,raf=0,last='',lastT=0;
+const canLive=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&window.isSecureContext;
+if(canLive)$('live').hidden=false;
+async function tick(){
+  const v=$('video');
+  if(!stream)return;
+  if(v.readyState>=2){
+    drawTo(v,v.videoWidth,v.videoHeight,900);
+    const vals=await decode();
+    const now=Date.now();
+    for(const x of vals){if(x===last&&now-lastT<2500)continue;last=x;lastT=now;if(add(x,true))toast('Lido: '+(x.length>40?x.slice(0,40)+'…':x))}
+  }
+  raf=setTimeout(tick,220);
+}
+async function startLive(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    const v=$('video');v.srcObject=stream;v.hidden=false;$('aim').hidden=false;$('msg').hidden=true;await v.play();
+    $('live').textContent='Parar câmera';tick();
+  }catch(e){
+    stream=null;$('live').hidden=true;
+    $('msg').textContent='A câmera ao vivo não está liberada aqui. Use Fotografar QR.';
+  }
+}
+function stopLive(){
+  clearTimeout(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+  $('video').hidden=true;$('aim').hidden=true;$('msg').hidden=false;$('live').textContent='Câmera contínua';
+}
+$('live').addEventListener('click',()=>stream?stopLive():startLive());
+
+// ---- envio
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
+}
+$('send').addEventListener('click',async()=>{
+  if(!items.length)return;
+  const text=exportText();
+  if(navigator.share){
+    try{await navigator.share({text});toast('Enviado. Toque em Limpar para começar outro lote');return}
+    catch(e){if(e&&e.name==='AbortError')return}
+  }
+  if(await copy(text))toast('Copiado. Toque em Compartilhar na caixinha do Android e escolha o MacroDroid');
+  else{$('preview').closest('details').open=true;toast('Selecione o texto abaixo e compartilhe')}
+});
+let armed=0;
+$('clear').addEventListener('click',()=>{
+  if(!items.length)return;
+  if(Date.now()-armed>3000){armed=Date.now();toast('Toque de novo em Limpar para apagar '+items.length);return}
+  items=[];save();render();toast('Lista limpa');
+});
+render();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
